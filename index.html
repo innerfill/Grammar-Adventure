@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grammar Adventure - Head Tilt Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #4facfe 100%);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            margin: 0;
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .bubbly-font { font-family: 'Fredoka One', cursive; }
+
+        .bg-particle {
+            position: fixed;
+            border-radius: 50%;
+            opacity: 0.12;
+            animation: floatUp linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.12; }
+            90% { opacity: 0.12; }
+            100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+        }
+
+        .glass {
+            background: rgba(255,255,255,0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 2px solid rgba(255,255,255,0.5);
+        }
+        .glass-dark {
+            background: rgba(0,0,0,0.35);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #video-wrapper {
+            position: relative;
+            width: clamp(110px, 18vw, 200px);
+            height: clamp(110px, 18vw, 200px);
+            border-radius: 50%;
+            overflow: hidden;
+            border: 6px solid rgba(255,255,255,0.9);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2), inset 0 0 20px rgba(0,0,0,0.1);
+            background: #000;
+            z-index: 10;
+            transition: transform 0.3s;
+            flex-shrink: 0;
+        }
+        #video-wrapper:hover { transform: scale(1.05); }
+        @media (max-width: 480px) {
+            #video-wrapper { border-width: 4px; }
+        }
+
+        #webcam {
+            transform: scaleX(-1);
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .option-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border-bottom: 8px solid rgba(0,0,0,0.15);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            word-break: break-word;
+        }
+        .option-card::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .option-card:hover::after { opacity: 1; }
+
+        .option-active {
+            transform: translateY(-12px) scale(1.05);
+            filter: brightness(1.15);
+            border-bottom-width: 14px;
+            box-shadow: 0 25px 50px -10px rgba(0, 0, 0, 0.3);
+        }
+        @media (min-width: 768px) {
+            .option-active {
+                transform: translateY(-18px) scale(1.08);
+                border-bottom-width: 18px;
+            }
+        }
+        .option-correct { animation: correctPulse 0.6s ease; }
+        .option-wrong { animation: shake 0.5s ease; }
+
+        @keyframes correctPulse {
+            0%, 100% { transform: translateY(-18px) scale(1.08); }
+            50% { transform: translateY(-18px) scale(1.15); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-15px); }
+            40% { transform: translateX(15px); }
+            60% { transform: translateX(-10px); }
+            80% { transform: translateX(10px); }
+        }
+
+        .tilt-guide {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 40%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 5;
+        }
+        .guide-left { left: 0; background: linear-gradient(to right, #ec4899, transparent); }
+        .guide-right { right: 0; background: linear-gradient(to left, #3b82f6, transparent); }
+        .active-guide { opacity: 0.5; }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            60% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in { animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .float-anim { animation: float 3s ease-in-out infinite; }
+
+        .timer-bar {
+            height: 10px;
+            background: rgba(255,255,255,0.35);
+            width: 0%;
+            border-radius: 5px;
+            margin-top: 14px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .timer-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #fff, #e0f2fe);
+            width: 0%;
+            transition: width 0.08s linear;
+            border-radius: 5px;
+        }
+
+        .question-timer-ring {
+            position: absolute;
+            top: -5px; right: -5px;
+            width: clamp(36px, 6vw, 50px);
+            height: clamp(36px, 6vw, 50px);
+        }
+        .question-timer-ring svg {
+            width: 100%; height: 100%;
+        }
+        .question-timer-ring svg { transform: rotate(-90deg); }
+        .question-timer-ring circle {
+            fill: none;
+            stroke-width: 4;
+            stroke-linecap: round;
+        }
+        .qt-bg { stroke: rgba(0,0,0,0.1); }
+        .qt-fill { stroke: #f59e0b; transition: stroke-dashoffset 0.1s linear; }
+
+        .heart {
+            font-size: clamp(1.2rem, 3vw, 1.8rem);
+            transition: all 0.3s;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+        }
+        .heart.lost {
+            filter: grayscale(100%) opacity(0.3);
+            transform: scale(0.8);
+        }
+        .heart-beat { animation: heartbeat 0.5s ease; }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.3); }
+            50% { transform: scale(0.9); }
+            75% { transform: scale(1.15); }
+        }
+
+        .streak-flame {
+            animation: flame 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes flame {
+            0% { transform: scale(1) rotate(-2deg); }
+            100% { transform: scale(1.15) rotate(2deg); }
+        }
+
+        .top-progress {
+            height: 6px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .top-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ec4899, #3b82f6);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        .float-text {
+            position: fixed;
+            pointer-events: none;
+            z-index: 60;
+            font-weight: 700;
+            animation: floatUpText 1.2s ease-out forwards;
+        }
+        @keyframes floatUpText {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.3); opacity: 0; }
+        }
+
+        .touch-btn {
+            width: clamp(60px, 15vw, 80px);
+            height: clamp(60px, 15vw, 80px);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: clamp(1.1rem, 4vw, 1.5rem);
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            transition: all 0.15s;
+            user-select: none;
+        }
+        .touch-btn:active { transform: scale(0.9); }
+
+        .star {
+            font-size: clamp(2rem, 8vw, 3.5rem);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+        }
+        .star.empty { opacity: 0.25; filter: grayscale(100%); }
+        .star.pop { animation: starPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        @keyframes starPop {
+            0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+            70% { transform: scale(1.3) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .diff-btn {
+            transition: all 0.2s;
+            border: 3px solid transparent;
+            font-size: clamp(1rem, 3vw, 1.25rem);
+            padding: clamp(0.5rem, 2vw, 0.75rem) clamp(0.75rem, 3vw, 1.25rem);
+        }
+        .diff-btn:hover { transform: translateY(-3px); }
+        .diff-btn.selected {
+            border-color: white;
+            box-shadow: 0 0 20px rgba(255,255,255,0.5);
+            transform: scale(1.05);
+        }
+
+        .confetti-piece {
+            position: fixed;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 0.5rem !important; }
+            .option-card { min-height: 90px; padding: 0.75rem 1rem !important; }
+            .option-card .bubbly-font { font-size: 1.25rem !important; }
+            #option-a-text, #option-b-text { font-size: 1.1rem !important; }
+            .timer-bar { margin-top: 8px; height: 6px; }
+            .question-timer-ring { top: -2px; right: -2px; }
+            #status-bar { margin-top: 0.75rem; font-size: 0.65rem !important; padding: 0.4rem 1rem !important; }
+            #game-container { gap: 0.5rem; }
+        }
+        @media (max-width: 768px) {
+            .option-card { min-height: 110px; padding: 1rem 1.25rem !important; }
+            #option-a-text, #option-b-text { font-size: 1.35rem !important; }
+            .glass.rounded-2xl.px-5 { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+            #score, #streak, #progress { font-size: 1.25rem !important; }
+        }
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .option-card { min-height: 160px; }
+        }
+        @media (max-height: 700px) {
+            body { overflow-y: auto; }
+            #start-screen, #game-over-screen, #final-screen { position: fixed; }
+        }
+
+        .admin-toggle {
+            position: fixed;
+            bottom: clamp(10px, 2vh, 16px);
+            right: clamp(10px, 2vh, 16px);
+            z-index: 100;
+            background: rgba(0,0,0,0.4);
+            color: white;
+            border: none;
+            border-radius: 9999px;
+            padding: 8px 16px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s;
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+        }
+        .admin-toggle:hover { background: rgba(0,0,0,0.6); transform: scale(1.05); }
+
+        .pwd-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 250;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .pwd-modal.hidden { display: none; }
+        .pwd-box {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 2rem 1.5rem;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .pwd-box input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 1rem;
+            font-family: 'Quicksand', sans-serif;
+            font-size: 1rem;
+            text-align: center;
+            letter-spacing: 0.15em;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .pwd-box input:focus { border-color: #8b5cf6; }
+        .pwd-error {
+            color: #ef4444;
+            font-size: 0.8rem;
+            font-weight: 700;
+            min-height: 1.2rem;
+            margin-top: 0.4rem;
+        }
+
+        .admin-panel {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        .admin-panel.hidden { display: none; }
+
+        .admin-content {
+            background: white;
+            border-radius: 2rem;
+            width: 100%;
+            max-width: 900px;
+            max-height: 92vh;
+            overflow-y: auto;
+            padding: 1.5rem 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+        }
+
+        .admin-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 0.4rem;
+        }
+        .admin-table th {
+            text-align: left;
+            padding: 0.4rem 0.6rem;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #9ca3af;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+        .admin-table td {
+            padding: 0.6rem 0.75rem;
+            background: #f9fafb;
+            border-radius: 0.75rem;
+            font-size: 0.85rem;
+            vertical-align: middle;
+        }
+        .admin-table tr:hover td { background: #f3f4f6; }
+
+        .admin-form input, .admin-form select {
+            width: 100%;
+            padding: 0.6rem 0.9rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.75rem;
+            font-family: 'Quicksand', sans-serif;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+            background: white;
+        }
+        .admin-form input:focus, .admin-form select:focus { border-color: #8b5cf6; }
+
+        .correct-badge {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+        }
+        .correct-a { background: #ec4899; }
+        .correct-b { background: #3b82f6; }
+
+        @media (max-width: 640px) {
+            .admin-content { padding: 1rem; border-radius: 1.25rem; }
+            .admin-table th, .admin-table td { padding: 0.4rem; font-size: 0.75rem; }
+            .admin-table td:nth-child(1), .admin-table th:nth-child(1) { display: none; }
+            .admin-table td:nth-child(3), .admin-table th:nth-child(3),
+            .admin-table td:nth-child(4), .admin-table th:nth-child(4) { display: none; }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4 relative">
+
+    <!-- Background Particles -->
+    <div id="bg-particles"></div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
+        <div class="max-w-lg w-full mx-auto">
+            <div class="float-anim mb-4 sm:mb-6">
+                <div class="text-6xl sm:text-8xl mb-2">📚</div>
+            </div>
+            <h1 class="bubbly-font text-4xl sm:text-5xl md:text-6xl text-white mb-2 sm:mb-3 drop-shadow-lg leading-tight">Grammar Adventure!</h1>
+            <p class="text-lg sm:text-xl text-white/90 mb-6 sm:mb-8 font-semibold drop-shadow">Tilt your head to choose the right answer!</p>
+
+            <div class="glass rounded-3xl p-4 sm:p-6 mb-5 sm:mb-6 text-left space-y-3 sm:space-y-4 shadow-2xl">
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="bg-pink-500 text-white w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold text-lg sm:text-xl shadow-lg flex-shrink-0">A</div>
+                    <div>
+                        <p class="font-bold text-gray-800 text-base sm:text-lg">Tilt Head Left</p>
+                        <p class="text-gray-500 text-xs sm:text-sm">Or press Left Arrow / A key</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="bg-blue-500 text-white w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold text-lg sm:text-xl shadow-lg flex-shrink-0">B</div>
+                    <div>
+                        <p class="font-bold text-gray-800 text-base sm:text-lg">Tilt Head Right</p>
+                        <p class="text-gray-500 text-xs sm:text-sm">Or press Right Arrow / D key</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="bg-purple-500 text-white w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-xl sm:text-2xl shadow-lg flex-shrink-0">⌚</div>
+                    <div>
+                        <p class="font-bold text-gray-800 text-base sm:text-lg">Hold for 1 second</p>
+                        <p class="text-gray-500 text-xs sm:text-sm">Keep tilting to confirm your answer</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-5 sm:mb-6">
+                <p class="text-white/80 font-bold mb-2 sm:mb-3 uppercase tracking-wider text-xs sm:text-sm">Select Difficulty</p>
+                <div class="flex justify-center gap-2 sm:gap-3 flex-wrap">
+                    <button onclick="selectDiff('easy')" id="diff-easy" class="diff-btn bubbly-font bg-green-500 text-white rounded-2xl shadow-lg selected">Easy</button>
+                    <button onclick="selectDiff('medium')" id="diff-medium" class="diff-btn bubbly-font bg-yellow-500 text-white rounded-2xl shadow-lg">Medium</button>
+                    <button onclick="selectDiff('hard')" id="diff-hard" class="diff-btn bubbly-font bg-red-500 text-white rounded-2xl shadow-lg">Hard</button>
+                </div>
+            </div>
+
+            <div id="high-score-display" class="text-white/70 font-bold mb-3 sm:mb-4 text-xs sm:text-sm">🏆 High Score: 0</div>
+
+            <button onclick="initGame()" class="bubbly-font px-10 sm:px-14 py-4 sm:py-5 bg-white text-purple-600 text-2xl sm:text-3xl rounded-full shadow-[0_8px_0_rgba(0,0,0,0.15)] hover:translate-y-1 hover:shadow-[0_4px_0_rgba(0,0,0,0.15)] transition-all">
+                LET'S GO!
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-6 text-center bg-black/60 backdrop-blur-sm overflow-y-auto">
+        <div class="glass rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-10 shadow-2xl max-w-md w-full mx-auto">
+            <div class="text-5xl sm:text-7xl mb-3 sm:mb-4">💀</div>
+            <h1 class="bubbly-font text-4xl sm:text-5xl text-red-500 mb-2">Game Over!</h1>
+            <p class="text-gray-500 mb-4 sm:mb-6 text-sm sm:text-base">You ran out of lives.</p>
+            <div class="bubbly-font text-5xl sm:text-6xl text-purple-600 mb-2" id="go-score">0</div>
+            <p class="text-gray-400 mb-6 sm:mb-8 text-sm sm:text-base">Final Score</p>
+            <button onclick="location.reload()" class="bubbly-font px-8 sm:px-10 py-3 sm:py-4 bg-green-500 text-white text-xl sm:text-2xl rounded-full shadow-lg hover:scale-105 transition-transform">
+                Try Again
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game UI -->
+    <div id="game-container" class="hidden w-full max-w-5xl flex flex-col items-center relative z-10">
+
+        <!-- Top Progress -->
+        <div class="w-full mb-4">
+            <div class="top-progress w-full">
+                <div id="top-progress-fill" class="top-progress-fill" style="width:0%"></div>
+            </div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="w-full grid grid-cols-4 gap-1 sm:gap-2 mb-4 sm:mb-6">
+            <div class="glass rounded-2xl px-2 sm:px-5 py-2 shadow-lg flex items-center justify-center sm:justify-start gap-1 sm:gap-3">
+                <div class="text-center sm:text-right">
+                    <p class="text-[9px] sm:text-[10px] uppercase tracking-widest text-gray-400 font-bold hidden sm:block">Score</p>
+                    <p id="score" class="bubbly-font text-lg sm:text-2xl text-purple-600 leading-none">0</p>
+                </div>
+            </div>
+
+            <div class="glass rounded-2xl px-2 sm:px-5 py-2 shadow-lg flex items-center justify-center sm:justify-start gap-1 sm:gap-2" id="streak-box">
+                <span class="text-lg sm:text-2xl streak-flame">🔥</span>
+                <div class="text-center sm:text-right">
+                    <p class="text-[9px] sm:text-[10px] uppercase tracking-widest text-gray-400 font-bold hidden sm:block">Streak</p>
+                    <p id="streak" class="bubbly-font text-lg sm:text-2xl text-orange-500 leading-none">0</p>
+                </div>
+                <div id="multiplier-badge" class="hidden ml-0 sm:ml-1 bg-gradient-to-r from-orange-400 to-red-500 text-white text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">x1</div>
+            </div>
+
+            <div class="glass rounded-2xl px-2 sm:px-5 py-2 shadow-lg flex flex-col items-center justify-center">
+                <p class="text-[9px] sm:text-[10px] uppercase tracking-widest text-gray-400 font-bold hidden sm:block text-center">Lives</p>
+                <div id="lives" class="flex gap-0.5 sm:gap-1 text-lg sm:text-2xl">❤️❤️❤️</div>
+            </div>
+
+            <div class="glass rounded-2xl px-2 sm:px-5 py-2 shadow-lg flex items-center justify-center sm:justify-end">
+                <div class="text-center sm:text-right">
+                    <p class="text-[9px] sm:text-[10px] uppercase tracking-widest text-gray-400 font-bold hidden sm:block">Question</p>
+                    <p id="progress" class="bubbly-font text-lg sm:text-2xl text-pink-500 leading-none">1/10</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-2xl mb-4 sm:mb-8 w-full min-h-[100px] sm:min-h-[140px] flex items-center justify-center text-center relative">
+            <div class="question-timer-ring">
+                <svg viewBox="0 0 50 50">
+                    <circle class="qt-bg" cx="25" cy="25" r="20"></circle>
+                    <circle id="qt-circle" class="qt-fill" cx="25" cy="25" r="20" stroke-dasharray="125.6" stroke-dashoffset="0"></circle>
+                </svg>
+                <span id="qt-number" class="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs font-bold text-gray-600">15</span>
+            </div>
+            <h2 id="question-text" class="text-lg sm:text-2xl md:text-4xl text-gray-800 font-bold leading-relaxed px-2">---</h2>
+        </div>
+
+        <!-- Options Row -->
+        <div class="flex flex-col md:flex-row items-center justify-center w-full gap-3 sm:gap-4 md:gap-8">
+            <!-- Option A -->
+            <div id="option-a-card" class="option-card flex-1 w-full bg-gradient-to-br from-pink-500 to-rose-600 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 h-auto min-h-[100px] sm:min-h-[130px] md:h-56 flex flex-col items-center justify-center shadow-xl relative">
+                <span class="bubbly-font text-xl sm:text-3xl opacity-60 absolute top-2 sm:top-4 left-2 sm:left-4">A</span>
+                <span id="option-a-text" class="text-lg sm:text-2xl md:text-3xl font-bold mt-1 sm:mt-2 text-center px-2">---</span>
+                <div class="timer-bar w-full absolute bottom-2 sm:bottom-4 left-0 px-4 sm:px-6">
+                    <div id="fill-a" class="timer-fill"></div>
+                </div>
+            </div>
+
+            <!-- Tracker -->
+            <div class="flex flex-col items-center gap-2 sm:gap-3 order-first md:order-none">
+                <div id="video-wrapper">
+                    <video id="webcam" autoplay playsinline muted></video>
+                    <div id="guide-l" class="tilt-guide guide-left"></div>
+                    <div id="guide-r" class="tilt-guide guide-right"></div>
+                    <canvas id="proc-canvas" class="hidden"></canvas>
+                </div>
+                <div class="glass rounded-full px-3 sm:px-4 py-1 text-[10px] sm:text-xs font-bold text-gray-500 hidden sm:block">
+                    👤 Face Tracker
+                </div>
+            </div>
+
+            <!-- Option B -->
+            <div id="option-b-card" class="option-card flex-1 w-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 h-auto min-h-[100px] sm:min-h-[130px] md:h-56 flex flex-col items-center justify-center shadow-xl relative">
+                <span class="bubbly-font text-xl sm:text-3xl opacity-60 absolute top-2 sm:top-4 right-2 sm:right-4">B</span>
+                <span id="option-b-text" class="text-lg sm:text-2xl md:text-3xl font-bold mt-1 sm:mt-2 text-center px-2">---</span>
+                <div class="timer-bar w-full absolute bottom-2 sm:bottom-4 left-0 px-4 sm:px-6">
+                    <div id="fill-b" class="timer-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Touch Controls -->
+        <div class="flex md:hidden gap-8 mt-6">
+            <div class="touch-btn bg-pink-500" ontouchstart="handleTouch('left')" onmousedown="handleTouch('left')">← A</div>
+            <div class="touch-btn bg-blue-500" ontouchstart="handleTouch('right')" onmousedown="handleTouch('right')">B →</div>
+        </div>
+
+        <div id="status-bar" class="mt-4 sm:mt-6 px-4 sm:px-6 py-1.5 sm:py-2 glass rounded-full bubbly-font text-gray-500 uppercase tracking-widest text-[10px] sm:text-xs font-bold">
+            Align your face in the circle, then tilt!
+        </div>
+
+        <div class="mt-2 sm:mt-3 text-white/50 text-[10px] sm:text-xs font-semibold">
+            💡 Tip: You can also use Arrow Keys or A / D
+        </div>
+    </div>
+
+    <!-- Final Score Screen -->
+    <div id="final-screen" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-6 text-center bg-black/60 backdrop-blur-sm overflow-y-auto">
+        <div class="glass rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-12 shadow-2xl max-w-lg w-full mx-auto text-center">
+            <h1 class="bubbly-font text-3xl sm:text-5xl text-yellow-500 mb-2 drop-shadow leading-tight">Adventure Complete!</h1>
+            <p class="text-gray-400 mb-4 sm:mb-6 font-bold uppercase tracking-widest text-xs sm:text-sm">Great Job!</p>
+
+            <div class="flex justify-center gap-2 sm:gap-3 mb-4 sm:mb-6" id="star-container">
+                <span class="star empty">⭐</span>
+                <span class="star empty">⭐</span>
+                <span class="star empty">⭐</span>
+            </div>
+
+            <div class="bubbly-font text-6xl sm:text-8xl text-purple-600 mb-2" id="final-score">0</div>
+            <p class="text-gray-400 mb-2 text-sm sm:text-base">Total Score</p>
+
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-6 sm:mb-8 text-xs sm:text-sm">
+                <div class="bg-white/50 rounded-2xl p-2 sm:p-3">
+                    <p class="text-gray-400 font-bold text-[9px] sm:text-[10px] uppercase">Accuracy</p>
+                    <p id="stat-accuracy" class="bubbly-font text-lg sm:text-xl text-blue-500">0%</p>
+                </div>
+                <div class="bg-white/50 rounded-2xl p-2 sm:p-3">
+                    <p class="text-gray-400 font-bold text-[9px] sm:text-[10px] uppercase">Best Streak</p>
+                    <p id="stat-streak" class="bubbly-font text-lg sm:text-xl text-orange-500">0</p>
+                </div>
+                <div class="bg-white/50 rounded-2xl p-2 sm:p-3">
+                    <p class="text-gray-400 font-bold text-[9px] sm:text-[10px] uppercase">High Score</p>
+                    <p id="stat-high" class="bubbly-font text-lg sm:text-xl text-purple-500">0</p>
+                </div>
+            </div>
+
+            <div id="new-high-score" class="hidden mb-4 text-green-500 font-bold bubbly-font text-lg sm:text-xl animate-bounce">🎉 New High Score!</div>
+
+            <div class="flex justify-center gap-4">
+                <button onclick="location.reload()" class="bubbly-font px-6 sm:px-8 py-3 sm:py-4 bg-green-500 text-white text-xl sm:text-2xl rounded-full shadow-lg hover:scale-105 transition-transform">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Toggle -->
+    <button id="admin-toggle" onclick="openAdminPassword()" class="admin-toggle">⚙️ Admin</button>
+
+    <!-- Password Modal -->
+    <div id="admin-pwd-modal" class="pwd-modal hidden">
+        <div class="pwd-box">
+            <div class="text-4xl mb-3">🔐</div>
+            <h3 class="bubbly-font text-2xl text-purple-600 mb-2">Admin Access</h3>
+            <p class="text-gray-400 text-sm mb-4">Enter password to manage questions</p>
+            <input type="password" id="admin-pwd-input" placeholder="Password" onkeydown="if(event.key==='Enter')verifyAdminPassword()" />
+            <div id="admin-pwd-error" class="pwd-error"></div>
+            <div class="flex gap-2 mt-3 justify-center">
+                <button onclick="verifyAdminPassword()" class="bubbly-font px-6 py-2 bg-purple-500 text-white rounded-xl shadow hover:scale-105 transition-transform text-sm">Unlock</button>
+                <button onclick="closeAdminPassword()" class="bubbly-font px-6 py-2 bg-gray-200 text-gray-600 rounded-xl shadow hover:scale-105 transition-transform text-sm">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin-panel" class="admin-panel hidden">
+        <div class="admin-content">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="bubbly-font text-2xl sm:text-3xl text-purple-600">Question Manager</h2>
+                <button onclick="closeAdmin()" class="text-gray-400 hover:text-gray-600 text-3xl font-bold leading-none px-2">&times;</button>
+            </div>
+
+            <!-- Add/Edit Form -->
+            <div class="admin-form bg-gray-50 rounded-2xl p-4 sm:p-5 mb-5">
+                <h3 class="font-bold text-gray-700 mb-3 text-sm sm:text-base" id="form-title">Add New Question</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                    <div class="md:col-span-2">
+                        <input type="text" id="admin-q" placeholder="Question text (e.g. I ___ my teeth every morning.)" />
+                    </div>
+                    <div>
+                        <input type="text" id="admin-a" placeholder="Option A" />
+                    </div>
+                    <div>
+                        <input type="text" id="admin-b" placeholder="Option B" />
+                    </div>
+                    <div>
+                        <select id="admin-correct">
+                            <option value="A">Correct: A</option>
+                            <option value="B">Correct: B</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="admin-diff">
+                            <option value="easy">Difficulty: Easy</option>
+                            <option value="medium">Difficulty: Medium</option>
+                            <option value="hard">Difficulty: Hard</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="saveAdminQuestion()" class="bubbly-font px-5 sm:px-6 py-2 bg-green-500 text-white rounded-xl shadow hover:scale-105 transition-transform text-sm sm:text-base" id="admin-save-btn">Add Question</button>
+                    <button onclick="cancelAdminEdit()" class="hidden bubbly-font px-5 sm:px-6 py-2 bg-gray-300 text-gray-700 rounded-xl shadow hover:scale-105 transition-transform text-sm sm:text-base" id="admin-cancel-btn">Cancel</button>
+                    <button onclick="resetToDefaults()" class="ml-auto bubbly-font px-4 py-2 bg-red-100 text-red-500 rounded-xl hover:bg-red-200 transition-colors text-xs sm:text-sm">Reset All to Default</button>
+                </div>
+            </div>
+
+            <!-- Lists -->
+            <div id="admin-lists"></div>
+        </div>
+    </div>
+
+    <!-- Feedback Layer -->
+    <div id="feedback-layer" class="fixed inset-0 pointer-events-none z-40 flex items-center justify-center"></div>
+
+    <script>
+        const allQuestions = {
+            easy: [
+                { q: "I __________ my teeth every morning.", a: "brush", b: "brushes", correct: "A" },
+                { q: "She __________ milk before bed.", a: "drink", b: "drinks", correct: "B" },
+                { q: "They __________ football every Sunday.", a: "plays", b: "play", correct: "B" },
+                { q: "We __________ English on Mondays.", a: "study", b: "studies", correct: "A" },
+                { q: "A cat __________ on the sofa.", a: "sleep", b: "sleeps", correct: "B" },
+                { q: "The sun __________ in the east.", a: "rise", b: "rises", correct: "B" },
+                { q: "He __________ to eat spicy food.", a: "doesn't like", b: "don't like", correct: "A" },
+                { q: "My friends __________ the library.", a: "visit", b: "visits", correct: "A" },
+                { q: "__________ you __________ to school by bus?", a: "Do / go", b: "Does / go", correct: "A" },
+                { q: "My father __________ a car to work.", a: "drives", b: "drive", correct: "A" },
+            ],
+            medium: [
+                { q: "Neither John nor his friends __________ coming.", a: "is", b: "are", correct: "B" },
+                { q: "The book, along with the papers, __________ on the desk.", a: "is", b: "are", correct: "A" },
+                { q: "She has been __________ for two hours.", a: "wait", b: "waiting", correct: "B" },
+                { q: "If I __________ rich, I would travel the world.", a: "am", b: "were", correct: "B" },
+                { q: "By next year, I __________ my degree.", a: "will complete", b: "will have completed", correct: "B" },
+                { q: "The news __________ shocking yesterday.", a: "were", b: "was", correct: "B" },
+                { q: "Each of the students __________ a textbook.", a: "has", b: "have", correct: "A" },
+                { q: "I wish I __________ taller.", a: "am", b: "were", correct: "B" },
+                { q: "Hardly had she arrived __________ it started raining.", a: "when", b: "than", correct: "A" },
+                { q: "Not only Tom but also Jerry __________ late.", a: "was", b: "were", correct: "A" },
+            ],
+            hard: [
+                { q: "Scarcely had the meeting begun __________ the fire alarm rang.", a: "than", b: "when", correct: "B" },
+                { q: "The committee __________ divided on this issue.", a: "is", b: "are", correct: "B" },
+                { q: "Were I in your position, I __________ accept.", a: "would", b: "will", correct: "A" },
+                { q: "No sooner __________ the train arrived than it departed.", a: "had", b: "has", correct: "A" },
+                { q: "It is imperative that he __________ on time.", a: "be", b: "is", correct: "A" },
+                { q: "The pair of shoes __________ worn out.", a: "is", b: "are", correct: "A" },
+                { q: "I would rather you __________ so loudly.", a: "don't speak", b: "didn't speak", correct: "B" },
+                { q: "There __________ a pen and some books on the table.", a: "is", b: "are", correct: "A" },
+                { q: "Had she studied harder, she __________ the exam.", a: "would pass", b: "would have passed", correct: "B" },
+                { q: "Not until yesterday __________ the truth.", a: "did I know", b: "I knew", correct: "A" },
+            ]
+        };
+
+        let questions = [];
+        let state = {
+            index: 0,
+            score: 0,
+            lives: 3,
+            streak: 0,
+            maxStreak: 0,
+            multiplier: 1,
+            isLocked: false,
+            tilt: 'center',
+            holdFrames: 0,
+            audioCtx: null,
+            timerInterval: null,
+            timeLeft: 15,
+            difficulty: 'easy',
+            totalQuestions: 10,
+            correctCount: 0,
+            gameActive: false
+        };
+
+        const HOLD_REQUIRED = 30;
+        const QUESTION_TIME = 15;
+        const video = document.getElementById('webcam');
+        const procCanvas = document.getElementById('proc-canvas');
+        const pCtx = procCanvas.getContext('2d', {willReadFrequently: true});
+
+        function createBgParticles() {
+            const container = document.getElementById('bg-particles');
+            const words = ['Noun','Verb','Adj','Adv','Prep','Conj','Art','Pron','I','You','We','They','Am','Is','Are','Was','Were','Have','Has','Had'];
+            for (let i = 0; i < 25; i++) {
+                const p = document.createElement('div');
+                p.className = 'bg-particle';
+                const size = Math.random() * 60 + 30;
+                p.style.width = size + 'px';
+                p.style.height = size + 'px';
+                p.style.left = Math.random() * 100 + 'vw';
+                p.style.animationDuration = (Math.random() * 15 + 10) + 's';
+                p.style.animationDelay = (Math.random() * 10) + 's';
+                if (Math.random() > 0.5) {
+                    p.style.background = `radial-gradient(circle, ${['#ec4899','#3b82f6','#f59e0b','#10b981','#8b5cf6'][Math.floor(Math.random()*5)]}, transparent)`;
+                } else {
+                    p.textContent = words[Math.floor(Math.random() * words.length)];
+                    p.style.color = `rgba(255,255,255,${Math.random() * 0.1 + 0.05})`;
+                    p.style.fontSize = (Math.random() * 20 + 12) + 'px';
+                    p.style.fontWeight = '700';
+                    p.style.display = 'flex';
+                    p.style.alignItems = 'center';
+                    p.style.justifyContent = 'center';
+                    p.style.borderRadius = '12px';
+                    p.style.background = 'rgba(255,255,255,0.05)';
+                }
+                container.appendChild(p);
+            }
+        }
+        createBgParticles();
+
+        const highScore = parseInt(localStorage.getItem('grammarHighScore') || '0');
+        document.getElementById('high-score-display').innerText = `🏆 High Score: ${highScore}`;
+
+        function selectDiff(d) {
+            state.difficulty = d;
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            document.getElementById('diff-' + d).classList.add('selected');
+        }
+
+        const LS_KEY = 'grammarCustomQuestions';
+        let adminEditIndex = null;
+        let adminEditDiff = null;
+
+        function getCustomQuestions() {
+            try {
+                const raw = localStorage.getItem(LS_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch(e) {}
+            return null;
+        }
+
+        function saveCustomQuestions(data) {
+            localStorage.setItem(LS_KEY, JSON.stringify(data));
+        }
+
+        function getAllQuestions() {
+            const custom = getCustomQuestions();
+            if (custom && Array.isArray(custom.easy) && Array.isArray(custom.medium) && Array.isArray(custom.hard)) return custom;
+            return JSON.parse(JSON.stringify(allQuestions));
+        }
+
+        function buildQuestionSet() {
+            const diff = state.difficulty;
+            const data = getAllQuestions();
+            const pool = data[diff];
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            questions = shuffled.slice(0, Math.min(10, shuffled.length));
+            state.totalQuestions = questions.length;
+        }
+
+        async function initGame() {
+            buildQuestionSet();
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 400, height: 400, facingMode: "user" }
+                });
+                video.srcObject = stream;
+
+                state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('game-container').classList.remove('hidden');
+                state.gameActive = true;
+
+                video.onloadedmetadata = () => {
+                    procCanvas.width = 60;
+                    procCanvas.height = 60;
+                    loadQuestion();
+                    requestAnimationFrame(trackHead);
+                };
+            } catch (err) {
+                state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('game-container').classList.remove('hidden');
+                state.gameActive = true;
+                loadQuestion();
+                document.getElementById('status-bar').innerText = "Camera not available — use Arrow Keys or A/D!";
+            }
+        }
+
+        function loadQuestion() {
+            if (state.index >= questions.length) {
+                showFinalScore();
+                return;
+            }
+            const q = questions[state.index];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('option-a-text').innerText = q.a;
+            document.getElementById('option-b-text').innerText = q.b;
+            document.getElementById('progress').innerText = `${state.index + 1}/${questions.length}`;
+            document.getElementById('top-progress-fill').style.width = `${((state.index) / questions.length) * 100}%`;
+
+            state.isLocked = false;
+            state.holdFrames = 0;
+            state.timeLeft = QUESTION_TIME;
+            resetUI();
+            startQuestionTimer();
+        }
+
+        function startQuestionTimer() {
+            clearInterval(state.timerInterval);
+            const circle = document.getElementById('qt-circle');
+            const num = document.getElementById('qt-number');
+            const totalDash = 125.6;
+
+            state.timerInterval = setInterval(() => {
+                if (state.isLocked || !state.gameActive) {
+                    clearInterval(state.timerInterval);
+                    return;
+                }
+                state.timeLeft -= 0.1;
+                const pct = Math.max(0, state.timeLeft / QUESTION_TIME);
+                circle.style.strokeDashoffset = totalDash * (1 - pct);
+                num.innerText = Math.ceil(state.timeLeft);
+
+                if (state.timeLeft <= 5) {
+                    circle.style.stroke = '#ef4444';
+                    if (Math.floor(state.timeLeft * 10) % 10 === 0) playTick();
+                } else {
+                    circle.style.stroke = '#f59e0b';
+                }
+
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.timerInterval);
+                    handleTimeOut();
+                }
+            }, 100);
+        }
+
+        function handleTimeOut() {
+            state.isLocked = true;
+            loseLife();
+            showFeedback(false, "Time's Up!");
+            const q = questions[state.index];
+            const correctCard = q.correct === 'A' ? 'option-a-card' : 'option-b-card';
+            document.getElementById(correctCard).classList.add('option-correct');
+            resetStreak();
+
+            setTimeout(() => {
+                document.getElementById('feedback-layer').innerHTML = '';
+                if (state.lives <= 0) showGameOver();
+                else {
+                    state.index++;
+                    loadQuestion();
+                }
+            }, 2500);
+        }
+
+        function resetUI() {
+            document.querySelectorAll('.option-card').forEach(c => {
+                c.classList.remove('option-active', 'option-correct', 'option-wrong');
+            });
+            document.querySelectorAll('.tilt-guide').forEach(g => g.classList.remove('active-guide'));
+            document.querySelectorAll('.timer-fill').forEach(f => f.style.width = '0%');
+            document.getElementById('status-bar').innerText = "Tilt your head left or right to choose!";
+            document.getElementById('qt-circle').style.strokeDashoffset = '0';
+            document.getElementById('qt-number').innerText = QUESTION_TIME;
+            document.getElementById('qt-circle').style.stroke = '#f59e0b';
+        }
+
+        function trackHead() {
+            if (!state.gameActive) return;
+            if (state.isLocked) {
+                requestAnimationFrame(trackHead);
+                return;
+            }
+
+            try {
+                pCtx.drawImage(video, 0, 0, 60, 60);
+                const data = pCtx.getImageData(0, 0, 60, 60).data;
+
+                let sumX = 0;
+                let count = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                    const brightness = (data[i] + data[i+1] + data[i+2]) / 3;
+                    if (brightness < 65) {
+                        sumX += (i / 4) % 60;
+                        count++;
+                    }
+                }
+
+                if (count > 10) {
+                    const avgX = sumX / count;
+                    if (avgX > 36) handleTiltUI('left');
+                    else if (avgX < 24) handleTiltUI('right');
+                    else handleTiltUI('center');
+                }
+            } catch(e) {}
+
+            requestAnimationFrame(trackHead);
+        }
+
+        function handleTiltUI(dir) {
+            if (state.isLocked) return;
+            const guideL = document.getElementById('guide-l');
+            const guideR = document.getElementById('guide-r');
+            const cardA = document.getElementById('option-a-card');
+            const cardB = document.getElementById('option-b-card');
+            const fillA = document.getElementById('fill-a');
+            const fillB = document.getElementById('fill-b');
+
+            if (dir === state.tilt) {
+                if (dir !== 'center') state.holdFrames++;
+            } else {
+                state.tilt = dir;
+                state.holdFrames = 0;
+                resetUI();
+            }
+
+            if (dir === 'left') {
+                guideL.classList.add('active-guide');
+                cardA.classList.add('option-active');
+                fillA.style.width = `${(state.holdFrames / HOLD_REQUIRED) * 100}%`;
+            } else if (dir === 'right') {
+                guideR.classList.add('active-guide');
+                cardB.classList.add('option-active');
+                fillB.style.width = `${(state.holdFrames / HOLD_REQUIRED) * 100}%`;
+            }
+
+            if (state.holdFrames >= HOLD_REQUIRED) {
+                checkAnswer(dir === 'left' ? 'A' : 'B');
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!state.gameActive || state.isLocked) return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                handleTiltUI('left');
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                handleTiltUI('right');
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' ||
+                e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.tilt = 'center';
+                state.holdFrames = 0;
+                resetUI();
+            }
+        });
+
+        let lastTouchTime = 0;
+        function handleTouch(dir) {
+            if (!state.gameActive || state.isLocked) return;
+            const now = Date.now();
+            if (now - lastTouchTime < 500) return;
+            lastTouchTime = now;
+            handleTiltUI(dir);
+            checkAnswer(dir === 'left' ? 'A' : 'B');
+        }
+
+        function checkAnswer(choice) {
+            clearInterval(state.timerInterval);
+            state.isLocked = true;
+            const q = questions[state.index];
+            const correct = choice === q.correct;
+
+            if (correct) {
+                state.correctCount++;
+                state.streak++;
+                if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+                updateMultiplier();
+
+                const basePts = Math.floor(Math.random() * 5) + 3;
+                const bonus = Math.ceil(state.timeLeft);
+                const pts = (basePts + bonus) * state.multiplier;
+                state.score += pts;
+
+                document.getElementById('score').innerText = state.score;
+                document.getElementById('streak').innerText = state.streak;
+                showFeedback(true, `+${pts}`);
+                spawnConfetti();
+                playSuccessChord();
+
+                const correctCard = choice === 'A' ? 'option-a-card' : 'option-b-card';
+                document.getElementById(correctCard).classList.add('option-correct');
+                spawnFloatingText(`+${pts}`, correctCard);
+            } else {
+                loseLife();
+                showFeedback(false, "Wrong!");
+                playFailBuzz();
+
+                const wrongCard = choice === 'A' ? 'option-a-card' : 'option-b-card';
+                const rightCard = q.correct === 'A' ? 'option-a-card' : 'option-b-card';
+                document.getElementById(wrongCard).classList.add('option-wrong');
+                document.getElementById(rightCard).classList.add('option-correct');
+                resetStreak();
+            }
+
+            setTimeout(() => {
+                document.getElementById('feedback-layer').innerHTML = '';
+                if (state.lives <= 0) showGameOver();
+                else {
+                    state.index++;
+                    loadQuestion();
+                }
+            }, 2500);
+        }
+
+        function loseLife() {
+            state.lives--;
+            const livesEl = document.getElementById('lives');
+            let hearts = '';
+            for (let i = 0; i < 3; i++) {
+                if (i < state.lives) hearts += '❤️';
+                else hearts += '<span class="heart lost">💔</span>';
+            }
+            livesEl.innerHTML = hearts;
+            if (state.lives > 0) {
+                const activeHeart = livesEl.children[state.lives - 1];
+                if (activeHeart) activeHeart.classList.add('heart-beat');
+            }
+        }
+
+        function resetStreak() {
+            state.streak = 0;
+            state.multiplier = 1;
+            document.getElementById('streak').innerText = '0';
+            document.getElementById('multiplier-badge').classList.add('hidden');
+        }
+
+        function updateMultiplier() {
+            let mult = 1;
+            if (state.streak >= 3) mult = 2;
+            if (state.streak >= 5) mult = 3;
+            if (state.streak >= 8) mult = 5;
+            state.multiplier = mult;
+
+            const badge = document.getElementById('multiplier-badge');
+            if (mult > 1) {
+                badge.innerText = 'x' + mult;
+                badge.classList.remove('hidden');
+                badge.classList.add('pop-in');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function showFeedback(correct, text) {
+            const overlay = document.getElementById('feedback-layer');
+            overlay.innerHTML = '';
+
+            const msg = document.createElement('div');
+            msg.className = `bubbly-font text-7xl md:text-8xl pop-in text-center drop-shadow-lg`;
+            msg.innerHTML = `
+                <div class="${correct ? 'text-green-500' : 'text-red-500'}">${correct ? '✅ CORRECT!' : '❌ ' + text}</div>
+                ${correct && state.streak > 1 ? `<div class="text-4xl text-orange-400 mt-2">🔥 ${state.streak} Streak!</div>` : ''}
+            `;
+            overlay.appendChild(msg);
+        }
+
+        function spawnFloatingText(text, targetId) {
+            const target = document.getElementById(targetId);
+            const rect = target.getBoundingClientRect();
+            const el = document.createElement('div');
+            el.className = 'float-text bubbly-font text-4xl text-green-500';
+            el.innerText = text;
+            el.style.left = (rect.left + rect.width/2 - 30) + 'px';
+            el.style.top = (rect.top) + 'px';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1200);
+        }
+
+        function spawnConfetti() {
+            const colors = ['#ec4899','#3b82f6','#f59e0b','#10b981','#8b5cf6','#f43f5e'];
+            for (let i = 0; i < 60; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti-piece';
+                const size = Math.random() * 10 + 6;
+                c.style.width = size + 'px';
+                c.style.height = size + 'px';
+                c.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.top = '-10px';
+                c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                document.body.appendChild(c);
+                c.animate([
+                    { transform: `translateY(0) rotate(0deg) scale(1)`, opacity: 1 },
+                    { transform: `translate(${(Math.random()-0.5)*500}px, 110vh) rotate(${Math.random()*1440}deg) scale(0.3)`, opacity: 0 }
+                ], { duration: Math.random()*2000 + 2000, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }).onfinish = () => c.remove();
+            }
+        }
+
+        function playTick() {
+            if (!state.audioCtx) return;
+            try {
+                const osc = state.audioCtx.createOscillator();
+                const g = state.audioCtx.createGain();
+                osc.connect(g);
+                g.connect(state.audioCtx.destination);
+                osc.frequency.value = 800;
+                g.gain.setValueAtTime(0.03, state.audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + 0.08);
+                osc.start();
+                osc.stop(state.audioCtx.currentTime + 0.08);
+            } catch(e) {}
+        }
+
+        function playSuccessChord() {
+            if (!state.audioCtx) return;
+            try {
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    const osc = state.audioCtx.createOscillator();
+                    const g = state.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.connect(g);
+                    g.connect(state.audioCtx.destination);
+                    osc.frequency.value = freq;
+                    const t = state.audioCtx.currentTime + i * 0.08;
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.1, t + 0.05);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+                    osc.start(t);
+                    osc.stop(t + 0.5);
+                });
+            } catch(e) {}
+        }
+
+        function playFailBuzz() {
+            if (!state.audioCtx) return;
+            try {
+                const osc = state.audioCtx.createOscillator();
+                const g = state.audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.connect(g);
+                g.connect(state.audioCtx.destination);
+                osc.frequency.setValueAtTime(200, state.audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, state.audioCtx.currentTime + 0.4);
+                g.gain.setValueAtTime(0.1, state.audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + 0.4);
+                osc.start();
+                osc.stop(state.audioCtx.currentTime + 0.4);
+            } catch(e) {}
+        }
+
+        function playWinFanfare() {
+            if (!state.audioCtx) return;
+            try {
+                const notes = [523, 659, 784, 1047, 1319];
+                notes.forEach((freq, i) => {
+                    const osc = state.audioCtx.createOscillator();
+                    const g = state.audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.connect(g);
+                    g.connect(state.audioCtx.destination);
+                    osc.frequency.value = freq;
+                    const t = state.audioCtx.currentTime + i * 0.15;
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.15, t + 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+                    osc.start(t);
+                    osc.stop(t + 0.8);
+                });
+            } catch(e) {}
+        }
+
+        function showGameOver() {
+            state.gameActive = false;
+            clearInterval(state.timerInterval);
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.querySelector('#game-over-screen > div').classList.add('pop-in');
+            document.getElementById('go-score').innerText = state.score;
+        }
+
+        function showFinalScore() {
+            clearInterval(state.timerInterval);
+            state.gameActive = false;
+            playWinFanfare();
+            spawnConfetti();
+
+            const accuracy = Math.round((state.correctCount / questions.length) * 100);
+            const isNewHigh = state.score > highScore;
+            if (isNewHigh) localStorage.setItem('grammarHighScore', state.score);
+
+            let stars = 1;
+            if (accuracy >= 60) stars = 2;
+            if (accuracy >= 90) stars = 3;
+
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('final-screen').classList.remove('hidden');
+            document.querySelector('#final-screen > div').classList.add('pop-in');
+            document.getElementById('final-score').innerText = state.score;
+            document.getElementById('stat-accuracy').innerText = accuracy + '%';
+            document.getElementById('stat-streak').innerText = state.maxStreak;
+            document.getElementById('stat-high').innerText = Math.max(state.score, highScore);
+
+            if (isNewHigh) document.getElementById('new-high-score').classList.remove('hidden');
+
+            const starEls = document.querySelectorAll('#star-container .star');
+            starEls.forEach((s, i) => {
+                s.classList.remove('empty', 'pop');
+                if (i >= stars) s.classList.add('empty');
+                else setTimeout(() => s.classList.add('pop'), i * 300);
+            });
+        }
+
+        const ADMIN_PASSWORD = 'admin999999999';
+
+        function openAdminPassword() {
+            document.getElementById('admin-pwd-modal').classList.remove('hidden');
+            document.getElementById('admin-pwd-input').value = '';
+            document.getElementById('admin-pwd-error').innerText = '';
+            setTimeout(() => document.getElementById('admin-pwd-input').focus(), 100);
+        }
+
+        function closeAdminPassword() {
+            document.getElementById('admin-pwd-modal').classList.add('hidden');
+        }
+
+        function verifyAdminPassword() {
+            const val = document.getElementById('admin-pwd-input').value;
+            if (val === ADMIN_PASSWORD) {
+                closeAdminPassword();
+                openAdminPanel();
+            } else {
+                document.getElementById('admin-pwd-error').innerText = 'Incorrect password!';
+                document.getElementById('admin-pwd-input').value = '';
+                document.getElementById('admin-pwd-input').focus();
+            }
+        }
+
+        function openAdminPanel() {
+            document.getElementById('admin-panel').classList.remove('hidden');
+            renderAdminList();
+        }
+
+        function openAdmin() {
+            openAdminPassword();
+        }
+
+        function closeAdmin() {
+            document.getElementById('admin-panel').classList.add('hidden');
+            cancelAdminEdit();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderAdminList() {
+            const data = getAllQuestions();
+            const container = document.getElementById('admin-lists');
+            const diffs = [
+                { key: 'easy', label: 'Easy', color: 'text-green-500' },
+                { key: 'medium', label: 'Medium', color: 'text-yellow-500' },
+                { key: 'hard', label: 'Hard', color: 'text-red-500' }
+            ];
+            let html = '';
+            diffs.forEach(d => {
+                const list = data[d.key] || [];
+                html += `
+                    <div class="mb-4 sm:mb-5">
+                        <h4 class="font-bold text-base sm:text-lg ${d.color} mb-1 sm:mb-2">${d.label} (${list.length})</h4>
+                        <div class="overflow-x-auto">
+                            <table class="admin-table w-full">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Question</th>
+                                        <th>A</th>
+                                        <th>B</th>
+                                        <th>Correct</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${list.map((q, i) => `
+                                        <tr>
+                                            <td class="text-gray-400 font-mono text-xs">${i + 1}</td>
+                                            <td class="font-semibold text-gray-700 min-w-[120px]">${escapeHtml(q.q)}</td>
+                                            <td class="text-gray-600">${escapeHtml(q.a)}</td>
+                                            <td class="text-gray-600">${escapeHtml(q.b)}</td>
+                                            <td><span class="correct-badge correct-${q.correct.toLowerCase()}">${q.correct}</span></td>
+                                            <td>
+                                                <div class="flex gap-2">
+                                                    <button onclick="editAdminQuestion('${d.key}', ${i})" class="text-blue-500 hover:text-blue-700 font-bold text-xs sm:text-sm whitespace-nowrap">Edit</button>
+                                                    <button onclick="deleteAdminQuestion('${d.key}', ${i})" class="text-red-500 hover:text-red-700 font-bold text-xs sm:text-sm whitespace-nowrap">Del</button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        ${list.length === 0 ? '<p class="text-gray-400 text-xs sm:text-sm mt-2">No questions yet.</p>' : ''}
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function saveAdminQuestion() {
+            const q = document.getElementById('admin-q').value.trim();
+            const a = document.getElementById('admin-a').value.trim();
+            const b = document.getElementById('admin-b').value.trim();
+            const correct = document.getElementById('admin-correct').value;
+            const diff = document.getElementById('admin-diff').value;
+
+            if (!q || !a || !b) {
+                alert('Please fill in Question, Option A, and Option B.');
+                return;
+            }
+
+            const data = getAllQuestions();
+            const newQ = { q, a, b, correct };
+
+            if (adminEditIndex !== null && adminEditDiff) {
+                data[adminEditDiff][adminEditIndex] = newQ;
+            } else {
+                data[diff].push(newQ);
+            }
+
+            saveCustomQuestions(data);
+            cancelAdminEdit();
+            renderAdminList();
+        }
+
+        function editAdminQuestion(diff, index) {
+            const data = getAllQuestions();
+            const q = data[diff][index];
+            document.getElementById('admin-q').value = q.q;
+            document.getElementById('admin-a').value = q.a;
+            document.getElementById('admin-b').value = q.b;
+            document.getElementById('admin-correct').value = q.correct;
+            document.getElementById('admin-diff').value = diff;
+            document.getElementById('form-title').innerText = 'Edit Question';
+            document.getElementById('admin-save-btn').innerText = 'Update';
+            document.getElementById('admin-cancel-btn').classList.remove('hidden');
+            adminEditIndex = index;
+            adminEditDiff = diff;
+            document.querySelector('.admin-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function cancelAdminEdit() {
+            document.getElementById('admin-q').value = '';
+            document.getElementById('admin-a').value = '';
+            document.getElementById('admin-b').value = '';
+            document.getElementById('admin-correct').value = 'A';
+            document.getElementById('admin-diff').value = 'easy';
+            document.getElementById('form-title').innerText = 'Add New Question';
+            document.getElementById('admin-save-btn').innerText = 'Add Question';
+            document.getElementById('admin-cancel-btn').classList.add('hidden');
+            adminEditIndex = null;
+            adminEditDiff = null;
+        }
+
+        function deleteAdminQuestion(diff, index) {
+            if (!confirm('Delete this question?')) return;
+            const data = getAllQuestions();
+            data[diff].splice(index, 1);
+            saveCustomQuestions(data);
+            renderAdminList();
+        }
+
+        function resetToDefaults() {
+            if (!confirm('Reset ALL questions to default? This cannot be undone.')) return;
+            localStorage.removeItem(LS_KEY);
+            renderAdminList();
+        }
+    </script>
+</body>
+</html>
